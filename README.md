@@ -18,3 +18,6 @@ Both are analyzed using UAV-TIRVis ground truth data to determine registration e
 
 ## Conventions
 - Each method's `register(ir_img, vis_img)` returns a 3*3 matrix mapping IR coordinates to visible coordinates.
+
+## NOTE TO DANIEL RA FROM BAS
+I decided to take the SIFT side, If you'd rather do SIFT, I'm fine with switching. frequency branch is yours.
