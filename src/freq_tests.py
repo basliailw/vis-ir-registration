@@ -5,8 +5,10 @@ import matplotlib.pyplot as plt
 
 from src.fourier_mellin import estimate_rotation_scale
 from src.fourier_mellin import register_fourier_mellin
+from src.preprocessing import resize_image
+from src.preprocessing import pad_image
+from src.preprocessing import compute_gradient_magnitude
 from src.freq_plots import plot_log_polar_transform
-
 
 def test_rotation_scale(image_path, angle=30, scale=1.2):
 
@@ -108,20 +110,95 @@ def test_registration(image_path, angle=30, scale=1.2, tx=30, ty=20):
 
     return registered, estimated_T, response
 
+def test_cross_modal_registration(rgb_path, ir_path):
+
+    # load images
+    reference = cv2.imread(rgb_path, cv2.IMREAD_GRAYSCALE)
+    moving = cv2.imread(ir_path, cv2.IMREAD_GRAYSCALE)
+
+    if reference is None or moving is None:
+        raise ValueError("Failed to load image pair")
+
+    print(f"RGB dimensions: {reference.shape}")
+    print(f"IR dimensions: {moving.shape}")
+
+    height, width = moving.shape
+
+    # resize RGB while preserving aspect ratio
+    resized_rgb, scale, = resize_image(reference, width, height)
+
+    # compute gradient magnitudes BEFORE padding
+    reference_gradient = compute_gradient_magnitude(resized_rgb)
+    moving_gradient = compute_gradient_magnitude(moving)
+
+    # pad RGB intensity and gradient images
+    reference, left, top = pad_image(resized_rgb, width, height)
+    reference_gradient, _, _ = pad_image(reference_gradient, width, height)
+
+    # estimate transformation using gradient magnitudes
+    _, T, response = register_fourier_mellin(reference_gradient, moving_gradient)
+
+    # apply estimated transformation to original IR image
+    registered = cv2.warpAffine(moving, T[:2], (width, height))
+
+    print("\nEstimated transformation:")
+    print(T)
+    print(f"\nResponse: {response:.4f}")
+
+    # generate overlays
+    before = cv2.addWeighted(reference, 0.5, moving, 0.5, 0)
+    after = cv2.addWeighted(reference, 0.5, registered, 0.5, 0)
+
+    # create output directory
+    output_dir = Path("results/fourier_mellin/cross_modal_gradient")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # save individual images
+    cv2.imwrite(str(output_dir / "reference.png"), reference)
+    cv2.imwrite(str(output_dir / "moving.png"), moving)
+    cv2.imwrite(str(output_dir / "registered.png"), registered)
+    cv2.imwrite(str(output_dir / "before.png"), before)
+    cv2.imwrite(str(output_dir / "after.png"), after)
+
+    # Generate comparison figure
+    fig, axes = plt.subplots(1, 5, figsize=(20, 5))
+
+    images = [reference, moving, registered, before, after]
+    titles = [
+        "RGB Reference",
+        "IR Moving",
+        "Registered IR",
+        "Before Registration",
+        "After Registration"
+    ]
+
+    for ax, image, title in zip(axes, images, titles):
+        ax.imshow(image, cmap="gray")
+        ax.set_title(title)
+        ax.axis("off")
+
+    plt.tight_layout()
+    fig.savefig(output_dir / "comparison.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+    return registered, T, response
 
 if __name__ == "__main__":
 
-    # identity test
-    test_rotation_scale("data/test_image.png", angle=0, scale=1.0)
+    # # identity test
+    # test_rotation_scale("data/test_image.png", angle=0, scale=1.0)
 
-    # rotation only
-    test_rotation_scale("data/test_image.png", angle=30, scale=1.0)
+    # # rotation only
+    # test_rotation_scale("data/test_image.png", angle=30, scale=1.0)
 
-    # scaling only
-    test_rotation_scale("data/test_image.png", angle=0, scale=1.2)
+    # # scaling only
+    # test_rotation_scale("data/test_image.png", angle=0, scale=1.2)
 
-    # combined rotation and scaling
-    test_rotation_scale("data/test_image.png", angle=30, scale=1.2)
+    # # combined rotation and scaling
+    # test_rotation_scale("data/test_image.png", angle=30, scale=1.2)
 
-    # complete registration
-    test_registration("data/test_image.png", angle=30, scale=1.2, tx=30, ty=20)
+    # # complete registration
+    # test_registration("data/test_image.png", angle=30, scale=1.2, tx=30, ty=20)
+
+    # test complete registration with real data
+    test_cross_modal_registration(rgb_path="data/uav-tirvis/Mountain/1/V.JPG", ir_path="data/uav-tirvis/Mountain/1/T.JPG")

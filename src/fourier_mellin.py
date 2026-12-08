@@ -22,6 +22,9 @@ def compute_fft_magnitude(image):
 
     image = image.astype(np.float32)
 
+    height, width = image.shape
+    image = image * np.outer(np.hanning(height), np.hanning(width))
+
     fft = np.fft.fft2(image)
 
     # shift zero-frequency to the center as discussed in class
