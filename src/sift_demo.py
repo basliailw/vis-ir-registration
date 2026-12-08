@@ -31,18 +31,10 @@ def run_pair(name):
     H, info = register_with_info(ir, vis)
     error = rmse(H, ir_pts, vis_pts)
 
-    print(f"{name:18s} kp_ir={len(info['kp_ir']):5d} kp_vis={len(info['kp_vis']):5d} "
-          f"matches={len(info['matches']):4d} inliers={info['num_inliers']:4d} RMSE={error:8.1f} px")
+    print(f"{name:18s} matches={info['num_matches']:4d} inliers={info['num_inliers']:4d} RMSE={error:8.1f} px")
 
     out = OUT / name.replace("/", "_")
     out.mkdir(parents=True, exist_ok=True)
-
-    # match lines
-    mask = info["inlier_mask"]
-    draw = info["matches"] if mask is None else [m for m, keep in zip(info["matches"], mask.ravel()) if keep]
-    matches_img = cv2.drawMatches(ir, info["kp_ir"], info["vis_small"], info["kp_vis"], draw, None,
-                                  flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS)
-    cv2.imwrite(str(out / "matches.jpg"), matches_img)
 
     # overlay at reduced size
     if H is not None:
