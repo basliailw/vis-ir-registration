@@ -93,12 +93,18 @@ def register_fourier_mellin(reference, moving):
     center = (width / 2, height / 2)
 
     # estimate corrective rotation and scale
-    angle, scale, _ = estimate_rotation_scale(reference, moving)
+    angle, scale, rs_response = estimate_rotation_scale(reference, moving)
 
     # account for observed 180-degree rotation ambiguity
     candidate_angles = [angle, angle + 180]
     best_response = -np.inf
     best_T = None
+
+    diagnostics = {
+        "estimated_angle": angle,
+        "estimated_scale": scale,
+        "rotation_scale_response": rs_response
+    }
 
     for candidate_angle in candidate_angles:
 
@@ -135,11 +141,15 @@ def register_fourier_mellin(reference, moving):
         if response > best_response:
             best_response = response
             best_T = T
+
+            diagnostics["selected_angle"] = candidate_angle
+            diagnostics["estimated_dx"] = dx
+            diagnostics["estimated_dy"] = dy
         
     # apply final transformation to original moving image
     # why do this? we apply the combined transformation to the original image to avoid interpolation artifacts
     # also makes it compatible with SIFT + RANSAC
     registered = cv2.warpAffine(moving, best_T[:2], (width, height))
 
-    return registered, best_T, best_response
+    return registered, best_T, best_response, diagnostics
 

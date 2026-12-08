@@ -1,6 +1,8 @@
 import cv2
 import numpy as np
 
+# step 1: resize the phase correlation's requirements that each image must have the 
+# same dimensions
 def resize_image(image, target_width, target_height):
     
     height, width = image.shape
@@ -21,6 +23,8 @@ def resize_image(image, target_width, target_height):
 
     return resized, scale
 
+# step 2: since we perform uniform resizing in step 1, the images may not have identical dimensions
+# at this point. so, zero-pad the relevant borders to correct this
 def pad_image(image, target_width, target_height):
 
     height, width = image.shape
@@ -36,6 +40,8 @@ def pad_image(image, target_width, target_height):
 
     return padded, left, top
 
+# account for spectral differences between RGB and IR, since visible and thermal intensities
+# will make it difficult to make an apples-to-apples comparison otherwise
 def compute_gradient_magnitude(image):
 
     image = image.astype(np.float32)
@@ -46,3 +52,24 @@ def compute_gradient_magnitude(image):
     magnitude = cv2.magnitude(gx, gy)
 
     return magnitude
+
+# describe geometric transformation introduced by preprocessing
+def get_preprocessing_transform(original_shape, resized_shape, left, top):
+
+    original_height, original_width = original_shape
+    resized_height, resized_width = resized_shape
+
+    sx = resized_width / original_width
+    sy = resized_height / original_height
+
+    # account for padding and pixel-center convention
+    tx = left + (sx - 1) / 2
+    ty = top + (sy - 1) / 2
+
+    P = np.array([
+        [sx, 0, tx],
+        [0, sy, ty],
+        [0, 0, 1]
+    ], dtype=np.float64)
+
+    return P

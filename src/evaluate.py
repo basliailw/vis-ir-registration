@@ -4,6 +4,10 @@ from src.utils import transform_points
 
 SUCCESS_THRESH = None  # pixels
 
+# transforms each IR landmark using estimates transformation and measure how far it lands from corresponding RGB landmark
+# - H: transformation matrix mapping IR coordinates to visible coordinates
+# - ir_pts: ground-truth thermal landmark coordinates
+# - vis_pts : corresponding ground-truth visible landmark coordinates
 def rmse(H, ir_pts, vis_pts):
     """
     ir_pts, vis_pts = Nx2 arrays of corresponding landmarks
@@ -17,7 +21,6 @@ def rmse(H, ir_pts, vis_pts):
         raise ValueError("ir_pts and vis_pts must be non-empty w the same # of points")
     dists_sq = np.sum((mapped - vis_pts) ** 2, axis=1)
     return float(np.sqrt(np.mean(dists_sq)))
-
 
 def is_success(error, thresh=SUCCESS_THRESH):
     """returns true if error is below threshold"""
