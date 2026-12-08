@@ -1,1 +1,0 @@
-"""visible-IR registration methods"""

@@ -224,8 +224,8 @@ __marimo__/
 
 # Additions to GitHub's Python's .gitignore template
 data/*
-!data/.gitkeep
 *.npy
 *.npz
 .DS_Store
 Thumbs.db
+.devcontainer/
