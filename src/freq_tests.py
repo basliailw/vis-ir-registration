@@ -91,13 +91,13 @@ def test_registration(image_path, angle=30, scale=1.2, tx=30, ty=20):
     fig, axes = plt.subplots(1, 3, figsize=(12, 4))
 
     axes[0].imshow(reference, cmap="gray")
-    axes[0].set_title("Reference")
+    axes[0].set_title("(a) Reference")
 
     axes[1].imshow(moving, cmap="gray")
-    axes[1].set_title("Misaligned")
+    axes[1].set_title("(b) Misaligned")
 
     axes[2].imshow(registered, cmap="gray")
-    axes[2].set_title("Registered")
+    axes[2].set_title("(c) Registered")
 
     for ax in axes:
         ax.axis("off")
@@ -199,25 +199,42 @@ def test_cross_modal_registration(rgb_path, ir_path, save_results=True):
         cv2.imwrite(str(output_dir / "before.png"), before)
         cv2.imwrite(str(output_dir / "after.png"), after)
 
-        # Generate comparison figure
-        fig, axes = plt.subplots(1, 5, figsize=(20, 5))
+        # generate comparison figure
+        fig = plt.figure(figsize=(9, 5))
+
+        gs = fig.add_gridspec(2, 6)
+
+        axes = [
+            fig.add_subplot(gs[0, 0:2]),
+            fig.add_subplot(gs[0, 2:4]),
+            fig.add_subplot(gs[0, 4:6]),
+            fig.add_subplot(gs[1, 1:3]),
+            fig.add_subplot(gs[1, 3:5])
+        ]
 
         images = [reference, moving, registered, before, after]
+
         titles = [
-            "RGB Reference",
-            "IR Moving",
-            "Registered IR",
-            "Before Registration",
-            "After Registration"
+            "(a) Visible",
+            "(b) Thermal",
+            "(c) Registered thermal",
+            "(d) Before registration",
+            "(e) After registration"
         ]
 
         for ax, image, title in zip(axes, images, titles):
             ax.imshow(image, cmap="gray")
-            ax.set_title(title)
+            ax.set_title(title, fontsize=10)
             ax.axis("off")
 
-        plt.tight_layout()
-        fig.savefig(output_dir / "comparison.png", dpi=300, bbox_inches="tight")
+        fig.subplots_adjust(hspace=0.12, wspace=0.05)
+
+        fig.savefig(
+            output_dir / "comparison.png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+
         plt.close(fig)
 
     return registered, T_original, response, error_before, error, runtime, diagnostics
@@ -294,6 +311,12 @@ def test_log_polar_correlation(rgb_path, ir_path, output_path, expected_angle=No
     # compute phase correlation surfac
     correlation = compute_phase_correlation_surface(reference_polar, moving_polar)
 
+    cv_dx, cv_dy, cv_response = estimate_translation(reference_polar, moving_polar)
+
+    print(f"OpenCV dx: {cv_dx:.4f}")
+    print(f"OpenCV dy: {cv_dy:.4f}")
+    print(f"OpenCV response: {cv_response:.6f}")
+
     ## calculate log-polar scaling constant
 
     polar_height, polar_width = reference_polar.shape
@@ -329,21 +352,32 @@ def test_log_polar_correlation(rgb_path, ir_path, output_path, expected_angle=No
     print(f"Peak angle: {angle:.4f}")
     print(f"Peak scale: {scale:.4f}")
 
+    center_x = polar_width // 2
+    center_y = polar_height // 2
+
+    print("\nCorrelation values at dy = 0:")
+
+    for dx in range(-10, 11):
+
+        value = correlation[center_y, center_x + dx]
+
+        print(f"dx = {dx:3d}: {value:.6f}")
+
     return correlation
 
 if __name__ == "__main__":
 
-    # # identity test
-    # test_rotation_scale("data/test_image.png", angle=0, scale=1.0)
+    # identity test
+    test_rotation_scale("data/test_image.png", angle=0, scale=1.0)
 
-    # # rotation only
-    # test_rotation_scale("data/test_image.png", angle=30, scale=1.0)
+    # rotation only
+    test_rotation_scale("data/test_image.png", angle=30, scale=1.0)
 
-    # # scaling only
-    # test_rotation_scale("data/test_image.png", angle=0, scale=1.2)
+    # scaling only
+    test_rotation_scale("data/test_image.png", angle=0, scale=1.2)
 
-    # # combined rotation and scaling
-    # test_rotation_scale("data/test_image.png", angle=30, scale=1.2)
+    # combined rotation and scaling
+    test_rotation_scale("data/test_image.png", angle=30, scale=1.2)
 
     # # complete registration
     # test_registration("data/test_image.png", angle=30, scale=1.2, tx=30, ty=20)
@@ -353,19 +387,19 @@ if __name__ == "__main__":
 
     # test_translation_only(rgb_path="data/uav-tirvis/Mountain/3/V.JPG", ir_path="data/uav-tirvis/Mountain/3/T.JPG", angle=-0.114, scale=0.9081)
 
-    # observed failed registration
-    test_log_polar_correlation(
-        rgb_path="data/uav-tirvis/Mountain/3/V.JPG",
-        ir_path="data/uav-tirvis/Mountain/3/T.JPG",
-        output_path="results/fourier_mellin/correlation/mountain_3.png",
-        expected_angle=-0.114,
-        expected_scale=0.9081
-    )
+    # # observed failed registration
+    # test_log_polar_correlation(
+    #     rgb_path="data/uav-tirvis/Mountain/3/V.JPG",
+    #     ir_path="data/uav-tirvis/Mountain/3/T.JPG",
+    #     output_path="results/fourier_mellin/correlation/mountain_3.png",
+    #     expected_angle=-0.114,
+    #     expected_scale=0.9081
+    # )
 
-    # successful registration
-    # successful registration
-    test_log_polar_correlation(
-        rgb_path="data/uav-tirvis/Mountain/1/V.JPG",
-        ir_path="data/uav-tirvis/Mountain/1/T.JPG",
-        output_path="results/fourier_mellin/correlation/mountain_1.png"
-    )
+    # # successful registration
+    # # successful registration
+    # test_log_polar_correlation(
+    #     rgb_path="data/uav-tirvis/Mountain/1/V.JPG",
+    #     ir_path="data/uav-tirvis/Mountain/1/T.JPG",
+    #     output_path="results/fourier_mellin/correlation/mountain_1.png"
+    # )
