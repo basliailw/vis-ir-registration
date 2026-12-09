@@ -19,5 +19,11 @@ Both are analyzed using UAV-TIRVis ground truth data to determine registration e
 ## Conventions
 - Each method's `register(ir_img, vis_img)` returns a 3*3 matrix mapping IR coordinates to visible coordinates.
 
-## NOTE TO DANIEL RA FROM BAS
-I decided to take the SIFT side, If you'd rather do SIFT, I'm fine with switching. frequency branch is yours.
+## Results (73 pairs with landmarks)
+
+| Method | Median RMSE | Under 50 px | Runtime |
+|---|---|---|---|
+| SIFT + RANSAC | 106 px | 19% | 1.27 s |
+| Fourier-Mellin | 92 px | 18% | 0.08 s |
+
+![Success vs threshold](results/comparison/success_vs_threshold.png)
