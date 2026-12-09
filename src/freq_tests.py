@@ -4,14 +4,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 import time
 
-from src.fourier_mellin import estimate_rotation_scale
-from src.fourier_mellin import register_fourier_mellin
-from src.preprocessing import resize_image
-from src.preprocessing import pad_image
-from src.preprocessing import compute_gradient_magnitude
-from src.preprocessing import get_preprocessing_transform
-from src.freq_plots import plot_log_polar_transform
-from src.evaluate import rmse
+from src.fourier_mellin import *
+from src.preprocessing import *
+from src.freq_plots import *
+from src.evaluate import *
+
 
 def test_rotation_scale(image_path, angle=30, scale=1.2):
 
@@ -146,12 +143,7 @@ def test_cross_modal_registration(rgb_path, ir_path, save_results=True):
     _, T, response, diagnostics = register_fourier_mellin(reference_gradient, moving_gradient)
 
     # construct RGB preprocessing transformation
-    P = get_preprocessing_transform(
-        rgb_shape,
-        resized_rgb.shape,
-        left,
-        top
-    )
+    P = get_preprocessing_transform(rgb_shape, resized_rgb.shape, left, top )
 
     # convert transformation to original RGB coordinates
     T_original = np.linalg.inv(P) @ T
@@ -230,6 +222,115 @@ def test_cross_modal_registration(rgb_path, ir_path, save_results=True):
 
     return registered, T_original, response, error_before, error, runtime, diagnostics
 
+def test_translation_only(rgb_path, ir_path, angle, scale):
+
+    reference = cv2.imread(rgb_path, cv2.IMREAD_GRAYSCALE)
+    moving = cv2.imread(ir_path, cv2.IMREAD_GRAYSCALE)
+
+    if reference is None or moving is None:
+        raise ValueError("Failed to load image pair")
+
+    height, width = moving.shape
+
+    # perform normal preprocessing
+    resized_rgb, _ = resize_image(reference, width, height)
+
+    reference_gradient = compute_gradient_magnitude(resized_rgb)
+    moving_gradient = compute_gradient_magnitude(moving)
+
+    reference_gradient, _, _ = pad_image(reference_gradient, width, height)
+
+    # apply known rotation and scale
+    center = (width / 2, height / 2)
+
+    T_rs = cv2.getRotationMatrix2D(center, angle, scale)
+
+    corrected = cv2.warpAffine(moving_gradient, T_rs, (width, height))
+
+    # estimate remaining translation
+    dx, dy, response = estimate_translation(reference_gradient, corrected)
+
+    print(f"Provided angle: {angle:.4f}")
+    print(f"Provided scale: {scale:.4f}")
+    print(f"Estimated dx: {dx:.4f}")
+    print(f"Estimated dy: {dy:.4f}")
+    print(f"Response: {response:.4f}")
+
+    return dx, dy, response
+
+def test_log_polar_correlation(rgb_path, ir_path, output_path, expected_angle=None, expected_scale=None):
+    
+    ## step 1: load and preprocess image
+    
+    reference = cv2.imread(rgb_path, cv2.IMREAD_GRAYSCALE)
+    moving = cv2.imread(ir_path, cv2.IMREAD_GRAYSCALE)
+
+    if reference is None or moving is None:
+        raise ValueError("Failed to load image pair")
+    
+    height, width = moving.shape
+
+    # normal preprocessing
+    resized_rgb, _ = resize_image(reference, width, height)
+
+    reference_gradient = compute_gradient_magnitude(resized_rgb)
+    moving_gradient = compute_gradient_magnitude(moving)
+
+    reference_gradient, _, _, = pad_image(reference_gradient, width, height)
+    
+    ## compute Fourier magnitudes and log-polar representations
+
+    # compute Fourier magnitudes
+    reference_magnitude = compute_fft_magnitude(reference_gradient)
+    moving_magnitude = compute_fft_magnitude(moving_gradient)
+
+    # convert to log-polar coords
+    reference_polar, radius = compute_log_polar(reference_magnitude)
+    moving_polar, _ = compute_log_polar(moving_magnitude)
+
+    ## compute phase correlation surface
+    # REMEMBER that cv2.phaseCorrelate() does this already but does not show the full picture
+
+    # compute phase correlation surfac
+    correlation = compute_phase_correlation_surface(reference_polar, moving_polar)
+
+    ## calculate log-polar scaling constant
+
+    polar_height, polar_width = reference_polar.shape
+
+    k_log = polar_width / np.log(radius)
+
+    ## determine where correct peak should appear
+
+    expected_dx = None
+    expected_dy = None
+
+    # convert expected rotation and scale to log-polar displacement
+    if expected_angle is not None and expected_scale is not None:
+
+        expected_dx = -k_log * np.log(expected_scale)
+        expected_dy = -expected_angle * polar_height / 360
+
+        print(f"Expected log-polar dx: {expected_dx:.4f}")
+        print(f"Expected log-polar dy: {expected_dy:.4f}")
+
+     # visualize correlation surface
+    plot_correlation_surface(correlation, output_path, expected_dx, expected_dy)
+
+    # convert strongest peak to rotation and scale
+    peak_y, peak_x = np.unravel_index(np.argmax(correlation), correlation.shape)
+
+    dx = peak_x - polar_width // 2
+    dy = peak_y - polar_height // 2
+
+    angle = -dy * 360 / polar_height
+    scale = np.exp(-dx / k_log)
+
+    print(f"Peak angle: {angle:.4f}")
+    print(f"Peak scale: {scale:.4f}")
+
+    return correlation
+
 if __name__ == "__main__":
 
     # # identity test
@@ -248,4 +349,23 @@ if __name__ == "__main__":
     # test_registration("data/test_image.png", angle=30, scale=1.2, tx=30, ty=20)
 
     # test complete registration with real data
-    test_cross_modal_registration(rgb_path="data/uav-tirvis/Mountain/1/V.JPG", ir_path="data/uav-tirvis/Mountain/1/T.JPG")
+    # test_cross_modal_registration(rgb_path="data/uav-tirvis/Mountain/1/V.JPG", ir_path="data/uav-tirvis/Mountain/1/T.JPG")
+
+    # test_translation_only(rgb_path="data/uav-tirvis/Mountain/3/V.JPG", ir_path="data/uav-tirvis/Mountain/3/T.JPG", angle=-0.114, scale=0.9081)
+
+    # observed failed registration
+    test_log_polar_correlation(
+        rgb_path="data/uav-tirvis/Mountain/3/V.JPG",
+        ir_path="data/uav-tirvis/Mountain/3/T.JPG",
+        output_path="results/fourier_mellin/correlation/mountain_3.png",
+        expected_angle=-0.114,
+        expected_scale=0.9081
+    )
+
+    # successful registration
+    # successful registration
+    test_log_polar_correlation(
+        rgb_path="data/uav-tirvis/Mountain/1/V.JPG",
+        ir_path="data/uav-tirvis/Mountain/1/T.JPG",
+        output_path="results/fourier_mellin/correlation/mountain_1.png"
+    )

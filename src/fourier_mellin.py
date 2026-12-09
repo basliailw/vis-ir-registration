@@ -153,3 +153,35 @@ def register_fourier_mellin(reference, moving):
 
     return registered, best_T, best_response, diagnostics
 
+# OpenCV actually already does this, but we're interested in seeing the competing peaks, rather than just
+# the estimated shift and response
+def compute_phase_correlation_surface(reference, moving):
+
+    reference = reference.astype(np.float32)
+    moving = moving.astype(np.float32)
+
+    # compute fourier transforms
+    F_reference = np.fft.fft2(reference)
+    F_moving = np.fft.fft2(moving)
+
+    # computer cross-power spectrum
+    # essentially, we multiply the FT of the reference image by the complex conjugate of the Fourier transform
+    # of the moving image
+    cross_power = F_reference * np.conj(F_moving)
+
+    # normalize cross-power spectrum
+    # we divide the difference between the phases of the two Fourier transforms by the magnitude
+    # Dr. Wyatt would be proud!
+    magnitude = np.abs(cross_power)
+    cross_power = cross_power / np.maximum(magnitude, 1e-12)
+
+    # compute correlation surface
+    # this is an array where each of its locations represents a possible displacement
+    # a strong peak indicates a likely displacement between the two inputs
+    correlation = np.fft.ifft2(cross_power)
+    correlation = np.real(correlation)
+
+    # center zero displacement
+    correlation = np.fft.fftshift(correlation)
+
+    return correlation

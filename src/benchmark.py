@@ -31,7 +31,7 @@ def benchmark_fourier_mellin(dataset_path):
         "response",
         "runtime_seconds",
         "improved",
-        "status"
+        "status",
         "estimated_angle",
         "estimated_scale",
         "rotation_scale_response",
