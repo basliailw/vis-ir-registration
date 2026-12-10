@@ -4,7 +4,7 @@
 
 `spatial.py`: Runs SIFT on three versions of each image (raw, CLAHE, gradient), pools the ratio-test matches, and fits a homography with RANSAC. `register(ir_img, vis_img)` returns a 3x3 matrix mapping IR coordinates to full-resolution visible coordinates.
 
-`fourier_mellin.py`: 
+`fourier_mellin.py`: Runs Fourier-Mellin to estimate rotation and uniform scale by phase-correlating the log-polar Fourier magnitude spectra. Correcting for rotation and scale allows for phase correlation to estimate remaining translation
 
 ## Other files
 
