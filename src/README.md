@@ -10,12 +10,12 @@
 
 | File | Purpose |
 |------|---------|
-| `preprocessing.py` | - |
+| `preprocessing.py` | Apply Fourier-Mellin processing with Sobel gradients |
 | `utils.py` | Apply a 3x3 matrix to points or images |
 | `evaluate.py` | RMSE at the dataset landmarks |
 | `sift_benchmark.py` | Run each method on all pairs, save results CSV |
-| `benchmark.py` | - |
+| `benchmark.py` | Produce the benchmark metrics for Fourier-Mellin approach |
 | `sift_demo.py` | SIFT overlays for a few pairs |
-| `freq_tests.py` | - |
-| `freq_plots.py` | - |
+| `freq_tests.py` | Intermediate and final test results for Fourier-Mellin |
+| `freq_plots.py` | Plotting code for Fourier-Mellin figures, both for debugging and final report |
 | `compare.py` | Side-by-side results table and chart |
